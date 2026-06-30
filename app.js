@@ -31,9 +31,9 @@ function estaAbierto() {
 
 function horarioTexto() {
   return `⏰ *Nuestros horarios:*
-• Lunes a Miércoles: 11:00 a 23:00 hs
-• Jueves a Sábado: 11:00 a 24:00 hs
-• Domingo: Cerrado
+- Lunes a Miércoles: 11:00 a 23:00 hs
+- Jueves a Sábado: 11:00 a 24:00 hs
+- Domingo: Cerrado`;
 }
 
 // =====================
