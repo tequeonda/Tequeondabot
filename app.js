@@ -31,80 +31,9 @@ function estaAbierto() {
 
 function horarioTexto() {
   return `⏰ *Nuestros horarios:*
-- Lunes a Miércoles: 11:00 a 23:00 hs
-- Jueves a Sábado: 11:00 a 24:00 hs
-- Domingo: Cerrado`;
-}
-
-// =====================
-// PRECIOS PRODUCTOS
-// =====================
-const PRECIOS = [
-  { keywords: ["50 tequeños", "50 fiesteros", "promo 50"], precio: 28500 },
-  { keywords: ["25 tequeños", "25 fiesteros", "promo 25"], precio: 16500 },
-  { keywords: ["24 tequeños", "promo 24 teque"], precio: 27500 },
-  { keywords: ["12 tequeños", "promo 12 teque"], precio: 15000 },
-  { keywords: ["6 tequeños", "promo 6 teque"], precio: 7500 },
-  { keywords: ["mix 24"], precio: 34900 },
-  { keywords: ["mix 12"], precio: 19500 },
-  { keywords: ["mix 5"], precio: 12800 },
-  { keywords: ["12 mini empanadas", "promo 12 mini"], precio: 26500 },
-  { keywords: ["6 mini empanadas", "promo 6 mini"], precio: 14500 },
-  { keywords: ["promo 6 pastelitos", "6 pastelitos"], precio: 14500 },
-  { keywords: ["promo 4 pastelitos", "4 pastelitos"], precio: 8500 },
-  { keywords: ["empanada pabellon", "empanada de pabellon", "empanada pabellón"], precio: 5500 },
-  { keywords: ["torta tres leches", "torta 3 leches"], precio: 5000 },
-  { keywords: ["tequeyoyo", "teque yoyo"], precio: 3000 },
-  { keywords: ["promo 6 tequeños", "6 teque", "promo 6 teque"], precio: 8500 },
-];
-
-// =====================
-// PRECIOS EXTRAS / BEBIDAS
-// =====================
-const PRECIOS_EXTRAS = [
-  { keywords: ["malta"], precio: 3500 },
-  { keywords: ["coca", "coca-cola", "cocacola"], precio: 2500 },
-  { keywords: ["reko", "rekobebida", "rekopiña", "rekolita", "reko uva", "reko manzana", "reko tea"], precio: 2500 },
-  { keywords: ["nestea", "te vnesti", "vnesti"], precio: 2500 },
-  { keywords: ["sprite", "fanta", "pepsi", "seven up", "7up"], precio: 2500 },
-  { keywords: ["agua"], precio: 1500 },
-  { keywords: ["gatorade"], precio: 2000 },
-  { keywords: ["monster"], precio: 4000 },
-  { keywords: ["torta tres leches", "torta 3 leches"], precio: 5000 },
-];
-
-function calcularTotal(pedido, extras) {
-  let total = 0;
-
-  const textoPedido = pedido.toLowerCase();
-  for (const item of PRECIOS) {
-    for (const kw of item.keywords) {
-      if (textoPedido.includes(kw)) {
-        const regex = new RegExp(`(\\d+)\\s*${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
-        const match = textoPedido.match(regex);
-        const cantidad = match ? parseInt(match[1]) : 1;
-        total += item.precio * cantidad;
-        break;
-      }
-    }
-  }
-
-  if (extras && extras !== "Sin extras") {
-    const textoExtras = extras.toLowerCase();
-    for (const item of PRECIOS_EXTRAS) {
-      for (const kw of item.keywords) {
-        if (textoExtras.includes(kw)) {
-          const regex = new RegExp(`(\\d+)\\s*${kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`, 'i');
-          const match = textoExtras.match(regex);
-          const cantidad = match ? parseInt(match[1]) : 1;
-          total += item.precio * cantidad;
-          break;
-        }
-      }
-    }
-  }
-
-  return total;
+• Lunes a Miércoles: 11:00 a 23:00 hs
+• Jueves a Sábado: 11:00 a 24:00 hs
+• Domingo: Cerrado`;
 }
 
 // =====================
@@ -164,7 +93,7 @@ app.post("/webhook", async (req, res) => {
     if (text === "cancelar" || text === "cancel") {
       userState[from] = { step: "inicio" };
       await sendMessage(from,
-        "✅ Pedido cancelado. Escribí *hola* cuando quieras empezar de nuevo 😊");
+        "✅ Listo. Escribí *hola* cuando quieras empezar de nuevo 😊");
       return res.sendStatus(200);
     }
 
@@ -186,15 +115,12 @@ app.post("/webhook", async (req, res) => {
 
 ${horarioTexto()}
 
-¿Querés dejarnos tu pedido programado para cuando abramos? 🕐
-
-1️⃣ Sí, quiero programar mi pedido
-2️⃣ No, gracias`);
-          state.step = "cerrado_opcion";
+¡Te esperamos cuando abramos! Mientras tanto podés ver nuestro menú 👉 https://menu.fu.do/tequeonda 🇻🇪🧀`);
+          state.step = "fin";
           return res.sendStatus(200);
         }
 
-        // ── NUEVO MENÚ PRINCIPAL ──────────────────
+        // ── MENÚ PRINCIPAL ──────────────────
         await sendMessage(from,
 `👋 ¡Bienvenido/a a *Teque Onda*! 🇻🇪🧀
 
@@ -202,42 +128,15 @@ ${horarioTexto()}
 
 1️⃣ 📋 Ver Menú & Precios
 2️⃣ 🛵 Pedir por App Delivery
-3️⃣ 🏪 Armar pedido paso a paso con el bot 🤖
-4️⃣ 📍 Horarios y ubicación
-5️⃣ 💬 Hablar con nosotros
+3️⃣ 📍 Horarios y ubicación
+4️⃣ 💬 Hablar con nosotros
 
 _En cualquier momento escribí *cancelar* para empezar de nuevo._`);
         state.step = "menu_principal";
         break;
 
       // ─────────────────────────────────────────
-      // FUERA DE HORARIO
-      // ─────────────────────────────────────────
-      case "cerrado_opcion":
-        if (text.includes("1")) {
-          state.pedidoProgramado = true;
-          await sendMessage(from,
-`¡Genial! 🕐 Tomamos tu pedido ahora y lo procesamos cuando abramos.
-
-Te voy a ir pidiendo los datos de a uno por vez, así es más fácil 😊
-
-¡Empecemos! ¿Cuál es tu *nombre*? 👤`);
-          state.step = "nombre";
-        } else if (text.includes("2")) {
-          await sendMessage(from,
-`¡Está bien! 😊 Cuando abramos podés escribirnos nuevamente.
-
-${horarioTexto()}
-
-¡Hasta pronto! 🇻🇪🧀`);
-          state.step = "fin";
-        } else {
-          await sendMessage(from, "Por favor respondé con *1* o *2* 😊");
-        }
-        break;
-
-      // ─────────────────────────────────────────
-      // MENÚ PRINCIPAL (nuevo flujo)
+      // MENÚ PRINCIPAL
       // ─────────────────────────────────────────
       case "menu_principal":
 
@@ -265,18 +164,6 @@ Acá encontrás todo nuestro menú con precios actualizados 👇
           state.step = "menu_delivery";
 
         } else if (text.includes("3")) {
-          // Armar pedido con el bot
-          await sendMessage(from,
-`¡Genial! 🤖 Voy a ayudarte a armar tu pedido paso a paso.
-
-Te voy a ir pidiendo los datos de a uno por vez, así es más fácil 😊
-
-Respondé cada pregunta con un solo dato a la vez.
-
-¡Empecemos! ¿Cuál es tu *nombre*? 👤`);
-          state.step = "nombre";
-
-        } else if (text.includes("4")) {
           // Horarios y ubicación
           await sendMessage(from,
 `📍 *Ubicación y Horarios*
@@ -291,7 +178,7 @@ ${horarioTexto()}
 Escribí *0* para volver al menú principal.`);
           state.step = "fin";
 
-        } else if (text.includes("5")) {
+        } else if (text.includes("4")) {
           // Hablar con una persona
           await sendMessage(from,
 `💬 ¡Por supuesto! 😊 Podés contactarnos directamente:
@@ -304,7 +191,7 @@ WhatsApp: https://wa.me/5491176662770
 
         } else {
           await sendMessage(from,
-            "Por favor respondé con un número del *1 al 5* 😊");
+            "Por favor respondé con un número del *1 al 4* 😊");
         }
         break;
 
@@ -337,9 +224,8 @@ WhatsApp: https://wa.me/5491176662770
 
 1️⃣ 📋 Ver Menú & Precios
 2️⃣ 🛵 Pedir por App Delivery
-3️⃣ 🏪 Armar pedido paso a paso con el bot 🤖
-4️⃣ 📍 Horarios y ubicación
-5️⃣ 💬 Hablar con nosotros
+3️⃣ 📍 Horarios y ubicación
+4️⃣ 💬 Hablar con nosotros
 
 _En cualquier momento escribí *cancelar* para empezar de nuevo._`);
           userState[from].step = "menu_principal";
@@ -381,7 +267,7 @@ Pero no te quedés sin tus tequeños 🧀 Podés:
 1️⃣ 📋 Ver el menú en nuestra web (con descuentos 💰✨)
    👉 https://menu.fu.do/tequeonda
 
-2️⃣ 🤖 Armar tu pedido paso a paso con el bot
+2️⃣ 💬 Hablar con nosotros directamente
 
 Respondé *1* o *2* para continuar.`);
           state.step = "menu_sin_cobertura";
@@ -397,99 +283,21 @@ Respondé *1* o *2* para continuar.`);
           state.step = "fin";
         } else if (text.includes("2")) {
           await sendMessage(from,
-`¡Genial! 🤖 Voy a ayudarte a armar tu pedido paso a paso.
+`💬 ¡Por supuesto! 😊 Podés contactarnos directamente:
 
-Te voy a ir pidiendo los datos de a uno por vez, así es más fácil 😊
+WhatsApp: https://wa.me/5491176662770
+📞 Teléfono: +54 11 7666-2770
 
-Respondé cada pregunta con un solo dato a la vez.
-
-¡Empecemos! ¿Cuál es tu *nombre*? 👤`);
-          state.step = "nombre";
+¡Un miembro de nuestro equipo te va a atender! 🇻🇪🧀`);
+          state.step = "fin";
         } else {
           await sendMessage(from, "Por favor respondé con *1* o *2* 😊");
         }
         break;
 
-      // ─────────────────────────────────────────
-      // FLUJO DE PEDIDO PASO A PASO
-      // ─────────────────────────────────────────
-      case "nombre":
-        state.nombre = msg.text?.body || text;
-        await sendMessage(from,
-          `Gracias ${state.nombre} 😊\n\n¿Cuál es tu *correo electrónico*? 📧`);
-        state.step = "email";
-        break;
-
-      case "email":
-        state.email = text;
-        await sendMessage(from, "Perfecto ✅\n\n¿Cuál es tu *número de teléfono*? 📱");
-        state.step = "telefono";
-        break;
-
-      case "telefono":
-        state.telefono = text;
-        await sendMessage(from,
-          "¿Cómo vas a pagar?\n\n1️⃣ Efectivo\n2️⃣ Transferencia / Mercado Pago");
-        state.step = "pago";
-        break;
-
-      case "pago":
-        state.pago = text.includes("1") ? "Efectivo" : "Transferencia / Mercado Pago";
-        await sendMessage(from,
-`Nuestros más pedidos 🔥
-
-🥟 Promo 4 Pastelitos + 1 Bebida — $8.500
-   ↳ 2 salados (carne mechada, molida o pollo)
-   ↳ 2 con queso (queso, papa y queso, jamón y queso o pizza)
-🧀 Promo 6 Tequeños + 1 Bebida — $8.500
-🥟 6 Mini Empanadas Surtidas — $14.500
-🧀 12 Tequeños de Queso — $15.000
-🎉 25 Tequeños Fiesteros — $16.500
-🎉 50 Tequeños Fiesteros — $28.500
-🎊 Mix 5 (3 Empanadas + 2 Pastelitos + Bebida 500ml) — $12.800
-🎊 Mix 12 (6 Tequeños + 6 Empanadas Surtidas) — $19.500
-🎊 Mix 24 (12 Tequeños + 12 Empanadas Surtidas) — $34.900
-
-👉 Ver menú completo: http://menu.fu.do/tequeonda
-
-¿Qué querés pedir? Escribilo así:
-*Ej: 1 Mix 12 + 1 Promo 6 Tequeños*`);
-        state.step = "pedido";
-        break;
-
-      case "pedido":
-        state.pedido = msg.text?.body || text;
-        await sendMessage(from,
-          "¿Querés agregar algo más? Tenemos Maltas ($3.500), Cocas y RekoBebidas ($2.500), Nestea ($2.500) y Torta Tres Leches ($5.000) 🥤🍰\n\nEscribí *no* si no querés nada más.");
-        state.step = "extras";
-        break;
-
-      case "extras":
-        state.extras = text.includes("no") ? "Sin extras" : (msg.text?.body || text);
-        await sendMessage(from,
-          "¿Querés envío a domicilio o retirás en el local?\n\n1️⃣ Envío a domicilio\n2️⃣ Retiro en el local (Bonpland 1708, Palermo)");
-        state.step = "envio";
-        break;
-
-      case "envio":
-        state.envio = text.includes("1") ? "Delivery a domicilio" : "Retiro en local";
-        if (text.includes("1")) {
-          await sendMessage(from,
-            "📍 Ingresá tu dirección exacta y número de departamento:\n*Ej: Av. Corrientes 1234, Piso 3, Depto B, CABA*\n\nCon eso te cotizamos el envío 🛵");
-          state.step = "direccion";
-        } else {
-          await confirmarYEnviarPedido(from, state);
-        }
-        break;
-
-      case "direccion":
-        state.direccion = msg.text?.body || text;
-        await confirmarYEnviarPedido(from, state);
-        break;
-
       default:
         await sendMessage(from,
-          "Si querés hacer otro pedido escribí *hola* 🙌");
+          "Si querés ver el menú nuevamente escribí *hola* 🙌");
         userState[from] = { step: "inicio" };
     }
 
@@ -500,61 +308,6 @@ Respondé cada pregunta con un solo dato a la vez.
     res.sendStatus(500);
   }
 });
-
-// =====================
-// CONFIRMAR Y ENVIAR PEDIDO AL LOCAL
-// =====================
-async function confirmarYEnviarPedido(from, state) {
-  const total = calcularTotal(state.pedido, state.extras);
-
-  const totalTexto = total > 0
-    ? `\n💰 *Total aprox:* $${total.toLocaleString("es-AR")}\n_(Incluye productos y bebidas seleccionadas. No incluye costo de envío. El total final se confirma con tu pedido)_`
-    : "";
-
-  const programadoTexto = state.pedidoProgramado
-    ? "\n🕐 *Pedido programado — se procesa cuando abramos*\n"
-    : "";
-
-  await sendMessage(from,
-`✅ *Resumen de tu pedido:*
-${programadoTexto}
-👤 Nombre: ${state.nombre}
-🛒 Pedido: ${state.pedido}
-➕ Extras: ${state.extras}
-💳 Pago: ${state.pago}
-🚚 Entrega: ${state.envio}
-${state.direccion ? `📍 Dirección: ${state.direccion}` : ""}
-${totalTexto}
-
-${state.pedidoProgramado
-    ? "¡Tu pedido quedó registrado! Te confirmamos cuando abramos 🕐🇻🇪🧀"
-    : "¡En breve te confirmamos y cotizamos el envío si corresponde! Gracias por elegirnos 🇻🇪🧀"}`);
-
-  try {
-    const localNum = formatearNumeroLocal(process.env.LOCAL_NUMBER);
-    console.log(`📲 Enviando pedido al local: ${localNum}`);
-    await sendMessage(localNum,
-`${state.pedidoProgramado ? "🕐 *PEDIDO PROGRAMADO — FUERA DE HORARIO*" : "🔥 *NUEVO PEDIDO BOT* 🔥"}
-
-👤 Cliente: ${state.nombre}
-📱 WhatsApp: ${from}
-📧 Email: ${state.email}
-📞 Teléfono: ${state.telefono}
-💳 Pago: ${state.pago}
-
-🛒 Pedido: ${state.pedido}
-➕ Extras: ${state.extras}
-🚚 Entrega: ${state.envio}
-${state.direccion ? `📍 Dirección: ${state.direccion}` : ""}
-💰 Total aprox: $${total.toLocaleString("es-AR")}
-
-⏰ Recibido: ${new Date().toLocaleString("es-AR", { timeZone: "America/Argentina/Buenos_Aires" })}`);
-  } catch (e) {
-    console.log("⚠️ No se pudo notificar al local:", e.message);
-  }
-
-  state.step = "fin";
-}
 
 // =====================
 // ENVIAR MENSAJE DE TEXTO LIBRE
