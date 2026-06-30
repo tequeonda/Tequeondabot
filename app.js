@@ -296,8 +296,8 @@ Escribí *0* para volver al menú principal.`);
           await sendMessage(from,
 `💬 ¡Por supuesto! 😊 Podés contactarnos directamente:
 
-WhatsApp: https://wa.me/5491157048535
-📞 Teléfono: +54 11 5704-8535
+WhatsApp: https://wa.me/5491176662770
+📞 Teléfono: +54 11 7666-2770
 
 ¡Un miembro de nuestro equipo te va a atender! 🇻🇪🧀`);
           state.step = "fin";
