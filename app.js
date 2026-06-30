@@ -284,7 +284,7 @@ Respondé cada pregunta con un solo dato a la vez.
 🏠 Bonpland 1708, Palermo, CABA
 ${horarioTexto()}
 
-📞 Teléfono: +54 11 5704-8535
+📞 Teléfono: +54 11 7666-2770
 
 👉 Ver en el mapa: https://maps.app.goo.gl/XcVG47yetwhecH3p9
 
