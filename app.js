@@ -13,7 +13,7 @@ const PHONE_NUMBER_ID = process.env.PHONE_NUMBER_ID;
 // HORARIOS DE ATENCIÓN
 // Lun a Mié: 11:00 a 23:00
 // Jue a Sáb: 11:00 a 24:00
-// Dom: 15:00 a 23:00
+// Dom: Cerrado
 // =====================
 function estaAbierto() {
   const ahora = new Date().toLocaleString("en-US", { timeZone: "America/Argentina/Buenos_Aires" });
@@ -33,7 +33,7 @@ function horarioTexto() {
   return `⏰ *Nuestros horarios:*
 • Lunes a Miércoles: 11:00 a 23:00 hs
 • Jueves a Sábado: 11:00 a 24:00 hs
-• Domingo: Cerrado;
+• Domingo: Cerrado
 }
 
 // =====================
