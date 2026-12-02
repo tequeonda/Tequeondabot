@@ -18,7 +18,7 @@
       "maps": "https://maps.app.goo.gl/XcVG47yetwhecH3p9",
       "apps": [
         { "id": "mercado", "nombre": "Mercado Delivery", "url": "https://www.mercadolibre.com.ar/vsp/BDF11697" },
-        { "id": "rappi", "nombre": "Rappi", "url": "https://rappi.app.link/Teque_Onda" },
+        { "id": "rappi", "nombre": "Rappi", "url": "https://www.rappi.com.ar/restaurantes/delivery/24925-teque-onda" },
         { "id": "pedidosya", "nombre": "PedidosYa", "url": "https://www.pedidosya.com.ar/restaurantes/buenos-aires/teque-onda-bonpland-6cd4d7c7-1516-486d-b155-87e58e24e6db-menu" }
       ],
       "barrios_delivery": ["Palermo", "Villa Crespo", "Chacarita", "Colegiales", "Villa del Parque"]
