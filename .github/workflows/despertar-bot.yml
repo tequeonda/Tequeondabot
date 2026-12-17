@@ -1,0 +1,22 @@
+name: Mantener despierto el bot
+
+# Render gratis duerme el bot a los 15 min sin tráfico.
+# Esto lo llama cada 10 min de 9:00 a 01:50 (hora de Buenos Aires = UTC-3),
+# para no pasar las 750 horas gratis del mes.
+on:
+  schedule:
+    - cron: "*/10 0-4,12-23 * * *"
+  workflow_dispatch:
+
+jobs:
+  despertar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Llamar al bot
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 90 https://tequeondabot.onrender.com/ ; then echo; echo "Bot despierto"; exit 0; fi
+            echo "Reintento $i"; sleep 20
+          done
+          exit 1
