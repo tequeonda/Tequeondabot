@@ -93,59 +93,124 @@ function sucursalPorBarrio(cfg, barrio) {
   return cfg.sucursales.find(s => s.barrios_delivery.some(z => b.includes(normalizar(z))));
 }
 
+// Nombre con barrio y referencia: "Humberto Primo (Constitución, a 50 m de Av. Entre Ríos)"
+const nombreLargo = s => `${s.nombre} (${s.barrio}${s.referencia ? `, ${s.referencia}` : ""})`;
+
+// Datos de la app (vienen de sucursales.json; si faltan, estos valores)
+function datosApp(cfg) {
+  const a = cfg.app || {};
+  return {
+    url: a.url || "https://tequeonda.com.ar/app",
+    dobles: Array.isArray(a.puntos_dobles) ? a.puntos_dobles.map(Number) : [],
+    promo: a.promo_anuncio || "",
+  };
+}
+
+function lineaDobles(cfg, ahora = ahoraBA()) {
+  const { dobles } = datosApp(cfg);
+  if (dobles.includes(ahora.dia)) return `\n🔥 Hoy ${DIAS[ahora.dia]}: *TequePuntos dobles* en la app.`;
+  if (dobles.length) {
+    const dias = dobles.map(d => DIAS[d]).join(" y ");
+    return `\n⭐ ${dias[0].toUpperCase() + dias.slice(1)}: puntos dobles en la app.`;
+  }
+  return "";
+}
+
+// ¿El mensaje viene de un anuncio de Instagram o Facebook?
+// Meta manda "referral" en el primer mensaje de un anuncio que abre WhatsApp.
+function vieneDeAnuncio(msg, texto) {
+  if (msg && msg.referral) return true;
+  const t = normalizar(texto);
+  return /\b(anuncio|publicidad|vi la promo|vi el aviso)\b/.test(t);
+}
+
+// =====================================================================
+// BOTONES (ids fijos: funcionan aunque la conversación haya vencido)
+// =====================================================================
+const B = {
+  app: { id: "app", title: "🛍️ Pedir en la app" },
+  delivery: { id: "delivery", title: "🛵 Delivery" },
+  local: { id: "local", title: "💬 Hablar con local" },
+  menu: { id: "menu", title: "🔙 Volver al inicio" },
+};
+const botonLocal = s => ({ id: `local_${s.id}`, title: `📍 ${s.barrio}`.slice(0, 20) });
+const botonZona = s => ({ id: `zona_${s.id}`, title: `🛵 Por ${s.barrio}`.slice(0, 20) });
+
 // =====================================================================
 // TEXTOS
 // =====================================================================
-function textoMenuPrincipal(cfg) {
-  const lineas = cfg.sucursales.map((s, i) =>
-    `${i + 1}️⃣ 📍 *${s.nombre}* – ${s.barrio}${s.nuevo ? " ¡NUEVO!" : ""}\n      ${estado(s).texto}`);
-  const n = cfg.sucursales.length;
-  return `👋 ¡Bienvenido/a a *Teque Onda*! 🇻🇪🧀
-
-¿Desde qué local querés pedir?
-
-${lineas.join("\n")}
-${n + 1}️⃣ 🛵 Delivery: ¿cuál me queda más cerca?
-${n + 2}️⃣ 🧾 Mayoristas y catering
-
-_Escribí *0* en cualquier momento para volver a este menú._`;
+function lineasLocales(cfg) {
+  return cfg.sucursales.map(s => `📍 *${nombreLargo(s)}*\n      ${estado(s).texto}`).join("\n");
 }
 
-function textoMenuSucursal(s) {
+function textoBienvenida(cfg) {
+  return `👋 ¡Hola! Bienvenido/a a *Teque Onda* 🇻🇪🧀
+
+🛍️ *Pedí en la app*: elegís, retirás en el local sin esperar y sumás TequePuntos (1 punto cada $100).${lineaDobles(cfg)}
+
+${lineasLocales(cfg)}
+
+Elegí una opción 👇
+_Mayoristas y catering: escribí *mayorista*._`;
+}
+
+function textoAnuncio(cfg) {
+  const { promo } = datosApp(cfg);
+  return `👋 ¡Hola! Gracias por escribirnos desde el anuncio 🙌
+${promo ? `\n🔥 ${promo}\n` : ""}
+🛍️ Lo más rápido: *pedilo en la app*, retirás en el local y sumás TequePuntos.${lineaDobles(cfg)}
+
+${lineasLocales(cfg)}
+
+¿Cómo lo querés? 👇`;
+}
+
+function textoApp(cfg) {
+  return `🛍️ *Pedí en la app de Teque Onda*
+
+1️⃣ Elegí tu combo
+2️⃣ Armalo a tu gusto
+3️⃣ Elegí el local y la hora: pagás al retirar (efectivo, tarjeta o MercadoPago)
+4️⃣ Sumá TequePuntos: con 100 te llevás una salsa gratis${lineaDobles(cfg)}
+
+Se abre en el navegador, sin descargar nada 👇`;
+}
+
+function textoLocal(s) {
   return `📍 *Teque Onda ${s.nombre}*
-${s.direccion}, ${s.barrio}
+${s.direccion}, ${s.barrio}${s.referencia ? ` (${s.referencia})` : ""}
 ⏰ ${s.horario_texto}
 ${estado(s).texto}
 
-1️⃣ 📋 Ver menú y pedir online
-2️⃣ 🛵 Pedir por app de delivery
-3️⃣ 🗺️ Cómo llegar
-4️⃣ 💬 Hablar con el local
-0️⃣ 🔙 Volver`;
+💬 WhatsApp del local: https://wa.me/${s.whatsapp}
+📞 ${s.telefono}
+🗺️ Cómo llegar: ${s.maps}`;
 }
 
-function textoApps(s) {
+// Lista de locales con su WhatsApp, para coordinar envíos a cualquier dirección
+const localesWsp = cfg => cfg.sucursales.map(s => `📍 *${nombreLargo(s)}*\n      💬 https://wa.me/${s.whatsapp}`).join("\n");
+
+function textoApps(s, cfg) {
   const st = estado(s);
   const aviso = st.abierto ? "" : `\n⚠️ ${st.texto}\n`;
   const apps = s.apps.map(a => `🛵 *${a.nombre}*: ${a.url}`).join("\n");
-  return `✅ ¡Llegamos a tu barrio desde *${s.nombre}*!
+  return `🛵 Te lo enviamos desde *${nombreLargo(s)}*:
 ${aviso}
 ${apps}
-🛒 *Pedido online*: ${s.menu.url}
 
-¡Gracias por elegirnos! 🇻🇪🧀
-_Escribí *0* para volver al menú._`;
+📦 ¿Tu dirección no aparece en las apps? Escribile al local con tu dirección y te dice cuánto sale el envío: https://wa.me/${s.whatsapp}
+
+🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${datosApp(cfg).url}`;
 }
 
-function textoSinCobertura(cfg, barrio) {
-  const menus = cfg.sucursales.map(s => `🛒 *${s.nombre}* (${s.menu.detalle.toLowerCase()}): ${s.menu.url}`).join("\n");
-  return `😕 Por ahora no llegamos a *${barrio}* con delivery.
+function textoEnvioConsulta(cfg, barrio) {
+  return `🛵 ¡Te lo podemos enviar${barrio ? ` a *${barrio}*` : ""}!
 
-Pero no te quedés sin tus tequeños 🧀 Podés pedir para retirar:
-${menus}
+Escribile al local con tu dirección y te dice cuál te queda más cerca y cuánto sale el envío:
 
-O escribinos y vemos cómo ayudarte 💬
-_Escribí *0* para volver al menú._`;
+${localesWsp(cfg)}
+
+🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${datosApp(cfg).url}`;
 }
 
 function textoMayorista(cfg) {
@@ -154,9 +219,7 @@ function textoMayorista(cfg) {
 Tequeños, pastelitos y empanadas congelados para bares, restaurantes, catering y eventos, con precios por volumen.
 
 👉 Info y precios: ${cfg.mayorista.url}
-💬 WhatsApp mayorista: https://wa.me/${cfg.mayorista.whatsapp}
-
-_Escribí *0* para volver al menú._`;
+💬 WhatsApp mayorista: https://wa.me/${cfg.mayorista.whatsapp}`;
 }
 
 // =====================================================================
@@ -164,82 +227,102 @@ _Escribí *0* para volver al menú._`;
 // =====================================================================
 const userState = {};
 const VENCE_MS = 30 * 60 * 1000;
+const guardar = (from, step, extra = {}) => { userState[from] = { step, t: Date.now(), ...extra }; };
 
-async function menuPrincipal(from, cfg) {
-  await sendMessage(from, textoMenuPrincipal(cfg));
-  userState[from] = { step: "menu_principal", t: Date.now() };
+async function bienvenida(from, cfg, deAnuncio = false) {
+  guardar(from, "inicio");
+  return sendButtons(from, deAnuncio ? textoAnuncio(cfg) : textoBienvenida(cfg), [B.app, B.delivery, B.local]);
+}
+
+async function mandarApp(from, cfg) {
+  guardar(from, "fin");
+  return sendLink(from, textoApp(cfg), "Abrir la app", datosApp(cfg).url);
+}
+
+async function preguntarBarrio(from, cfg) {
+  guardar(from, "barrio");
+  return sendButtons(from,
+    `🛵 *Delivery*\nTe lo enviamos por Rappi, PedidosYa o Mercado Delivery, o coordinamos el envío con el local.\n\n¿En qué barrio estás? Escribilo o tocá la zona más cercana 👇`,
+    cfg.sucursales.slice(0, 3).map(botonZona));
+}
+
+async function elegirLocal(from, cfg) {
+  guardar(from, "local");
+  return sendButtons(from, `¿Con qué local querés hablar? 👇\n\n${cfg.sucursales.map(s => `📍 *${nombreLargo(s)}*\n      ${s.direccion}`).join("\n")}`, cfg.sucursales.slice(0, 3).map(botonLocal));
+}
+
+async function mostrarLocal(from, cfg, s) {
+  guardar(from, "fin");
+  return sendButtons(from, textoLocal(s), [B.app, B.menu]);
+}
+
+async function mostrarApps(from, cfg, s, aviso = "") {
+  guardar(from, "fin");
+  return sendButtons(from, aviso + textoApps(s, cfg), [B.app, B.menu]);
 }
 
 // =====================================================================
 // LÓGICA DEL BOT
+// textoOriginal: lo que escribió o el título del botón
+// botonId: id del botón tocado (si tocó uno)
+// msg: el mensaje completo de Meta (para ver si vino de un anuncio)
 // =====================================================================
-async function procesar(from, textoOriginal) {
+async function procesar(from, textoOriginal, botonId = null, msg = null) {
   const cfg = await getConfig();
   const texto = normalizar(textoOriginal);
   const op = opcion(textoOriginal);
-  let st = userState[from];
+  const st = userState[from];
+  const vencida = !st || Date.now() - st.t > VENCE_MS;
+  const sucPorId = id => cfg.sucursales.find(s => s.id === id);
 
-  if (!st || Date.now() - st.t > VENCE_MS || ["0", "hola", "menu", "inicio", "cancelar", "cancel"].includes(texto) || op === "0") {
-    return menuPrincipal(from, cfg);
+  // 1) Botones: funcionan siempre, aunque la conversación haya vencido
+  if (botonId) {
+    if (botonId === "app") return mandarApp(from, cfg);
+    if (botonId === "delivery") return preguntarBarrio(from, cfg);
+    if (botonId === "local") return elegirLocal(from, cfg);
+    if (botonId === "menu") return bienvenida(from, cfg);
+    if (botonId.startsWith("local_") && sucPorId(botonId.slice(6))) return mostrarLocal(from, cfg, sucPorId(botonId.slice(6)));
+    if (botonId.startsWith("zona_") && sucPorId(botonId.slice(5))) return mostrarApps(from, cfg, sucPorId(botonId.slice(5)));
   }
-  st.t = Date.now();
-  const n = cfg.sucursales.length;
 
-  switch (st.step) {
-    case "menu_principal": {
-      // Por número o escribiendo el nombre del local
-      let idx = op ? Number(op) - 1 : cfg.sucursales.findIndex(s => texto.includes(normalizar(s.nombre).split(" ")[0]));
-      if (idx >= 0 && idx < n) {
-        st.step = "sucursal";
-        st.suc = cfg.sucursales[idx].id;
-        return sendMessage(from, textoMenuSucursal(cfg.sucursales[idx]));
-      }
-      if (op === String(n + 1) || texto.includes("delivery")) {
-        st.step = "barrio";
-        st.suc = null;
-        return sendMessage(from, "¿En qué barrio estás? 📍\n\n_Ej: Palermo, Villa Crespo, Constitución, San Cristóbal..._");
-      }
-      if (op === String(n + 2) || texto.includes("mayor") || texto.includes("catering")) {
-        st.step = "fin";
-        return sendMessage(from, textoMayorista(cfg));
-      }
-      return sendMessage(from, `Respondé con un número del *1 al ${n + 2}* 😊`);
-    }
-
-    case "sucursal": {
-      const s = cfg.sucursales.find(x => x.id === st.suc);
-      if (!s) return menuPrincipal(from, cfg);
-      if (op === "1") {
-        const aviso = estado(s).abierto ? "" : `\n⚠️ ${estado(s).texto}\n`;
-        return sendMessage(from, `📋 *Menú y pedido online – ${s.nombre}*\n(${s.menu.detalle})\n${aviso}\n👉 ${s.menu.url}\n\n_Escribí *0* para volver al menú._`);
-      }
-      if (op === "2") {
-        st.step = "barrio";
-        return sendMessage(from, `¿En qué barrio estás? 📍\n\n_Desde ${s.nombre} llegamos a: ${s.barrios_delivery.filter(b => !["Once", "Montserrat"].includes(b)).join(", ")}._`);
-      }
-      if (op === "3") {
-        return sendMessage(from, `🗺️ *${s.direccion}, ${s.barrio}*\n⏰ ${s.horario_texto}\n\n👉 ${s.maps}\n\n_Escribí *0* para volver al menú._`);
-      }
-      if (op === "4") {
-        return sendMessage(from, `💬 Escribile directo al local de *${s.nombre}*:\n\n👉 https://wa.me/${s.whatsapp}\n📞 ${s.telefono}\n\n¡Te atendemos enseguida! 🇻🇪🧀`);
-      }
-      return sendMessage(from, "Respondé con *1*, *2*, *3*, *4* o *0* para volver 😊");
-    }
-
-    case "barrio": {
-      const elegida = cfg.sucursales.find(x => x.id === st.suc);
-      const cubre = sucursalPorBarrio(cfg, textoOriginal);
-      st.step = "fin";
-      if (elegida && cubre && cubre.id !== elegida.id) {
-        return sendMessage(from, `📍 A tu barrio llegamos desde nuestro local de *${cubre.nombre}* (${cubre.barrio}), que te queda más cerca 👇\n\n${textoApps(cubre)}`);
-      }
-      if (cubre) return sendMessage(from, textoApps(cubre));
-      return sendMessage(from, textoSinCobertura(cfg, textoOriginal.trim()));
-    }
-
-    default:
-      return menuPrincipal(from, cfg);
+  // 2) Viene de un anuncio: saludo con la promo y los tres botones
+  if (vieneDeAnuncio(msg, textoOriginal)) {
+    if (msg && msg.referral) console.log(`📣 Anuncio → ${from}: ${msg.referral.source_id || ""} ${msg.referral.headline || ""}`);
+    return bienvenida(from, cfg, true);
   }
+
+  // 3) Palabras clave, en cualquier momento
+  if (["0", "hola", "menu", "inicio", "cancelar", "cancel", "buenas"].includes(texto) || op === "0") return bienvenida(from, cfg);
+  if (texto.includes("mayor") || texto.includes("catering")) { guardar(from, "fin"); return sendMessage(from, textoMayorista(cfg)); }
+  if (/\bapp\b|aplicacion|puntos/.test(texto)) return mandarApp(from, cfg);
+  if (texto.includes("delivery") || texto.includes("envio")) return preguntarBarrio(from, cfg);
+
+  // 4) Según el paso en que está
+  if (!vencida && st.step === "barrio") {
+    const cubre = sucursalPorBarrio(cfg, textoOriginal);
+    if (cubre) return mostrarApps(from, cfg, cubre);
+    guardar(from, "fin");
+    return sendButtons(from, textoEnvioConsulta(cfg, textoOriginal.trim().length <= 30 ? textoOriginal.trim() : ""), [B.app, B.local, B.menu]);
+  }
+  if (!vencida && st.step === "local") {
+    const s = op ? cfg.sucursales[Number(op) - 1]
+      : cfg.sucursales.find(x => texto.includes(normalizar(x.nombre).split(" ")[0]) || texto.includes(normalizar(x.barrio)));
+    if (s) return mostrarLocal(from, cfg, s);
+  }
+  if (!vencida && st.step === "inicio") {
+    // Por si alguien responde con número, como en el bot anterior
+    if (op === "1") return mandarApp(from, cfg);
+    if (op === "2") return preguntarBarrio(from, cfg);
+    if (op === "3") return elegirLocal(from, cfg);
+  }
+  // Nombre de un local o de un barrio que atendemos
+  const porNombre = cfg.sucursales.find(x => texto.includes(normalizar(x.nombre).split(" ")[0]));
+  if (porNombre) return mostrarLocal(from, cfg, porNombre);
+  const porBarrio = sucursalPorBarrio(cfg, textoOriginal);
+  if (porBarrio && texto.length < 40) return mostrarApps(from, cfg, porBarrio);
+
+  // 5) Cualquier otra cosa: el saludo con los botones
+  return bienvenida(from, cfg);
 }
 
 // =====================================================================
@@ -260,9 +343,10 @@ app.post("/webhook", async (req, res) => {
     const msg = req.body.entry?.[0]?.changes?.[0]?.value?.messages?.[0];
     if (!msg) return;
     const from = formatearNumero(msg.from);
-    const texto = msg.text?.body || msg.interactive?.button_reply?.title || msg.interactive?.list_reply?.title || "";
-    console.log(`📩 ${from} → "${texto}"`);
-    await procesar(from, texto);
+    const boton = msg.interactive?.button_reply || msg.interactive?.list_reply || null;
+    const texto = msg.text?.body || boton?.title || msg.button?.text || "";
+    console.log(`📩 ${from} → "${texto}"${boton ? ` [${boton.id}]` : ""}${msg.referral ? " (anuncio)" : ""}`);
+    await procesar(from, texto, boton?.id || null, msg);
   } catch (error) {
     console.error("❌ Error:", error.response?.data || error.message);
   }
@@ -271,24 +355,66 @@ app.post("/webhook", async (req, res) => {
 app.get("/", (req, res) => res.send("Bot Teque Onda OK"));
 
 // =====================================================================
-// ENVIAR MENSAJE
+// ENVIAR MENSAJES
 // =====================================================================
+async function enviar(to, payload) {
+  const response = await axios.post(
+    `https://graph.facebook.com/${GRAPH_VERSION}/${PHONE_NUMBER_ID}/messages`,
+    { messaging_product: "whatsapp", recipient_type: "individual", to, ...payload },
+    { headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" } }
+  );
+  console.log(`✅ Mensaje enviado a ${to}`);
+  return response.data;
+}
+
 async function sendMessage(to, text) {
   try {
-    const response = await axios.post(
-      `https://graph.facebook.com/${GRAPH_VERSION}/${PHONE_NUMBER_ID}/messages`,
-      { messaging_product: "whatsapp", to, text: { body: text, preview_url: false } },
-      { headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" } }
-    );
-    console.log(`✅ Mensaje enviado a ${to}`);
-    return response.data;
+    return await enviar(to, { type: "text", text: { body: text, preview_url: false } });
   } catch (error) {
     console.error(`❌ Error enviando a ${to}:`, error.response?.data || error.message);
   }
 }
 
+// Mensaje con hasta 3 botones. Si WhatsApp lo rechaza, manda el texto con las opciones numeradas.
+async function sendButtons(to, text, botones) {
+  try {
+    return await enviar(to, {
+      type: "interactive",
+      interactive: {
+        type: "button",
+        body: { text: text.slice(0, 1024) },
+        action: { buttons: botones.slice(0, 3).map(b => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })) },
+      },
+    });
+  } catch (error) {
+    console.error(`⚠️ Botones rechazados para ${to}, mando texto:`, error.response?.data || error.message);
+    const opciones = botones.map((b, i) => `${i + 1}️⃣ ${b.title}`).join("\n");
+    return sendMessage(to, `${text}\n\n${opciones}`);
+  }
+}
+
+// Mensaje con un botón que abre un link. Si WhatsApp lo rechaza, manda el link en el texto.
+async function sendLink(to, text, boton, url) {
+  try {
+    return await enviar(to, {
+      type: "interactive",
+      interactive: {
+        type: "cta_url",
+        body: { text: text.slice(0, 1024) },
+        action: { name: "cta_url", parameters: { display_text: boton.slice(0, 20), url } },
+      },
+    });
+  } catch (error) {
+    console.error(`⚠️ Botón con link rechazado para ${to}, mando texto:`, error.response?.data || error.message);
+    return sendMessage(to, `${text}\n\n👉 ${url}`);
+  }
+}
+
 // Para pruebas locales
-module.exports = { procesar, estado, opcion, sucursalPorBarrio, _setSender: fn => { sendMessage = fn; }, _state: userState };
+module.exports = {
+  procesar, estado, opcion, sucursalPorBarrio, vieneDeAnuncio,
+  _setEnviar: fn => { enviar = fn; }, _state: userState,
+};
 
 if (require.main === module) {
   app.listen(PORT, () => console.log(`🚀 Bot Teque Onda corriendo en puerto ${PORT}`));
