@@ -1,10 +1,13 @@
 {
-  "_info": "Datos compartidos por tequeonda.com.ar/pedir y el bot de WhatsApp. Si cambia un link, horario o barrio, se cambia SOLO acá. Días: 0=domingo, 1=lunes ... 6=sábado. Un día que no figura = cerrado. '24:00' = medianoche.",
+  "_info": "Datos compartidos por tequeonda.com.ar/pedir y el bot de WhatsApp. Si cambia un link, horario o barrio, se cambia SOLO acá. Días: 0=domingo, 1=lunes ... 6=sábado. Un día que no figura = cerrado. '24:00' = medianoche. Los campos 'corto' y 'maps_corto' son los links cortos (carpeta /ir) que manda el bot; si cambia un link, cambiarlo también en ir/<nombre>/index.html.",
   "app": {
     "url": "https://tequeonda.com.ar/app",
     "nombre": "App Teque Onda",
     "detalle": "Pedís, retirás en el local y sumás TequePuntos",
-    "puntos_dobles": [2, 3],
+    "puntos_dobles": [
+      2,
+      3
+    ],
     "promo_anuncio": "Cena Pa´2: 6 tequeños + 4 empanadas + 2 bebidas a $19.900, y sumás 199 TequePuntos."
   },
   "sucursales": [
@@ -15,20 +18,67 @@
       "barrio": "Palermo",
       "nuevo": false,
       "horarios": {
-        "1": ["11:00", "23:00"], "2": ["11:00", "23:00"], "3": ["11:00", "23:00"],
-        "4": ["11:00", "23:50"], "5": ["11:00", "23:50"], "6": ["11:00", "23:50"]
+        "1": [
+          "11:00",
+          "23:00"
+        ],
+        "2": [
+          "11:00",
+          "23:00"
+        ],
+        "3": [
+          "11:00",
+          "23:00"
+        ],
+        "4": [
+          "11:00",
+          "23:50"
+        ],
+        "5": [
+          "11:00",
+          "23:50"
+        ],
+        "6": [
+          "11:00",
+          "23:50"
+        ]
       },
       "horario_texto": "Lun a Mié 11 a 23 hs · Jue a Sáb 11 a 23:50 hs",
-      "menu": { "url": "https://menu.fu.do/tequeonda", "detalle": "Retiro en el local" },
+      "menu": {
+        "url": "https://menu.fu.do/tequeonda",
+        "detalle": "Retiro en el local"
+      },
       "whatsapp": "5491176662770",
       "telefono": "+54 11 7666-2770",
       "maps": "https://maps.app.goo.gl/XcVG47yetwhecH3p9",
       "apps": [
-        { "id": "mercado", "nombre": "Mercado Delivery", "url": "https://www.mercadolibre.com.ar/vsp/BDF11697" },
-        { "id": "rappi", "nombre": "Rappi", "url": "https://www.rappi.com.ar/restaurantes/187597-teque-onda" },
-        { "id": "pedidosya", "nombre": "PedidosYa", "url": "https://www.pedidosya.com.ar/restaurantes/buenos-aires/teque-onda-bonpland-6cd4d7c7-1516-486d-b155-87e58e24e6db-menu" }
+        {
+          "id": "mercado",
+          "nombre": "Mercado Delivery",
+          "url": "https://www.mercadolibre.com.ar/vsp/BDF11697",
+          "corto": "https://tequeonda.com.ar/ir/mercado-palermo"
+        },
+        {
+          "id": "rappi",
+          "nombre": "Rappi",
+          "url": "https://www.rappi.com.ar/restaurantes/187597-teque-onda",
+          "corto": "https://tequeonda.com.ar/ir/rappi-palermo"
+        },
+        {
+          "id": "pedidosya",
+          "nombre": "PedidosYa",
+          "url": "https://www.pedidosya.com.ar/restaurantes/buenos-aires/teque-onda-bonpland-6cd4d7c7-1516-486d-b155-87e58e24e6db-menu",
+          "corto": "https://tequeonda.com.ar/ir/pedidosya-palermo"
+        }
       ],
-      "barrios_delivery": ["Palermo", "Villa Crespo", "Chacarita", "Colegiales", "Villa del Parque"]
+      "barrios_delivery": [
+        "Palermo",
+        "Villa Crespo",
+        "Chacarita",
+        "Colegiales",
+        "Villa del Parque"
+      ],
+      "maps_corto": "https://tequeonda.com.ar/ir/mapa-palermo"
     },
     {
       "id": "humberto-primo",
@@ -38,20 +88,68 @@
       "referencia": "a 50 m de Av. Entre Ríos",
       "nuevo": true,
       "horarios": {
-        "1": ["18:00", "24:00"], "2": ["18:00", "24:00"], "3": ["18:00", "24:00"],
-        "4": ["18:00", "24:00"], "5": ["18:00", "24:00"], "6": ["18:00", "24:00"]
+        "1": [
+          "18:00",
+          "24:00"
+        ],
+        "2": [
+          "18:00",
+          "24:00"
+        ],
+        "3": [
+          "18:00",
+          "24:00"
+        ],
+        "4": [
+          "18:00",
+          "24:00"
+        ],
+        "5": [
+          "18:00",
+          "24:00"
+        ],
+        "6": [
+          "18:00",
+          "24:00"
+        ]
       },
       "horario_texto": "Lun a Sáb 18 a 00 hs",
-      "menu": { "url": "https://ganapan.com.ar/cartatienda/TequeOnda", "detalle": "Retiro en el local" },
+      "menu": {
+        "url": "https://ganapan.com.ar/cartatienda/TequeOnda",
+        "detalle": "Retiro en el local"
+      },
       "whatsapp": "5491127973000",
       "telefono": "+54 11 2797-3000",
       "maps": "https://www.google.com/maps/search/?api=1&query=Teque+Onda+Humberto+Primo+1750+CABA",
       "apps": [
-        { "id": "pedidosya", "nombre": "PedidosYa", "url": "https://www.pedidosya.com.ar/restaurantes/buenos-aires/teque-onda-humberto-primo-f85c381a-a42c-426c-9f90-2aad24f0fcbf-menu" },
-        { "id": "rappi", "nombre": "Rappi", "url": "https://www.rappi.com.ar/restaurantes/140030-teque-onda" },
-        { "id": "mercado", "nombre": "Mercado Delivery", "url": "https://meli.la/2mdmfH5" }
+        {
+          "id": "pedidosya",
+          "nombre": "PedidosYa",
+          "url": "https://www.pedidosya.com.ar/restaurantes/buenos-aires/teque-onda-humberto-primo-f85c381a-a42c-426c-9f90-2aad24f0fcbf-menu",
+          "corto": "https://tequeonda.com.ar/ir/pedidosya-constitucion"
+        },
+        {
+          "id": "rappi",
+          "nombre": "Rappi",
+          "url": "https://www.rappi.com.ar/restaurantes/140030-teque-onda",
+          "corto": "https://tequeonda.com.ar/ir/rappi-constitucion"
+        },
+        {
+          "id": "mercado",
+          "nombre": "Mercado Delivery",
+          "url": "https://meli.la/2mdmfH5",
+          "corto": "https://tequeonda.com.ar/ir/mercado-constitucion"
+        }
       ],
-      "barrios_delivery": ["Constitución", "Monserrat", "San Cristóbal", "Balvanera", "Once", "Montserrat"]
+      "barrios_delivery": [
+        "Constitución",
+        "Monserrat",
+        "San Cristóbal",
+        "Balvanera",
+        "Once",
+        "Montserrat"
+      ],
+      "maps_corto": "https://tequeonda.com.ar/ir/mapa-constitucion"
     }
   ],
   "mayorista": {

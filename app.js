@@ -94,6 +94,9 @@ function sucursalPorBarrio(cfg, barrio) {
 }
 
 // Nombre con barrio y referencia: "Humberto Primo (Constitución, a 50 m de Av. Entre Ríos)"
+// Link para mostrar en el texto: sin "https://" ni "www." (WhatsApp igual lo hace tocable)
+const ver = u => String(u || "").replace(/^https?:\/\//, "").replace(/^www\./, "");
+
 const nombreLargo = s => `${s.nombre} (${s.barrio}${s.referencia ? `, ${s.referencia}` : ""})`;
 
 // Datos de la app (vienen de sucursales.json; si faltan, estos valores)
@@ -182,25 +185,25 @@ ${s.direccion}, ${s.barrio}${s.referencia ? ` (${s.referencia})` : ""}
 ⏰ ${s.horario_texto}
 ${estado(s).texto}
 
-💬 WhatsApp del local: https://wa.me/${s.whatsapp}
+💬 WhatsApp del local: wa.me/${s.whatsapp}
 📞 ${s.telefono}
-🗺️ Cómo llegar: ${s.maps}`;
+🗺️ Cómo llegar: ${ver(s.maps_corto || s.maps)}`;
 }
 
 // Lista de locales con su WhatsApp, para coordinar envíos a cualquier dirección
-const localesWsp = cfg => cfg.sucursales.map(s => `📍 *${nombreLargo(s)}*\n      💬 https://wa.me/${s.whatsapp}`).join("\n");
+const localesWsp = cfg => cfg.sucursales.map(s => `📍 *${nombreLargo(s)}*\n      💬 wa.me/${s.whatsapp}`).join("\n");
 
 function textoApps(s, cfg) {
   const st = estado(s);
   const aviso = st.abierto ? "" : `\n⚠️ ${st.texto}\n`;
-  const apps = s.apps.map(a => `🛵 *${a.nombre}*: ${a.url}`).join("\n");
+  const apps = s.apps.map(a => `🛵 *${a.nombre}*: ${ver(a.corto || a.url)}`).join("\n");
   return `🛵 Te lo enviamos desde *${nombreLargo(s)}*:
 ${aviso}
 ${apps}
 
-📦 ¿Tu dirección no aparece en las apps? Escribile al local con tu dirección y te dice cuánto sale el envío: https://wa.me/${s.whatsapp}
+📦 ¿Tu dirección no aparece en las apps? Escribile al local con tu dirección y te dice cuánto sale el envío: wa.me/${s.whatsapp}
 
-🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${datosApp(cfg).url}`;
+🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${ver(datosApp(cfg).url)}`;
 }
 
 function textoEnvioConsulta(cfg, barrio) {
@@ -210,7 +213,7 @@ Escribile al local con tu dirección y te dice cuál te queda más cerca y cuán
 
 ${localesWsp(cfg)}
 
-🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${datosApp(cfg).url}`;
+🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${ver(datosApp(cfg).url)}`;
 }
 
 function textoMayorista(cfg) {
@@ -218,8 +221,8 @@ function textoMayorista(cfg) {
 
 Tequeños, pastelitos y empanadas congelados para bares, restaurantes, catering y eventos, con precios por volumen.
 
-👉 Info y precios: ${cfg.mayorista.url}
-💬 WhatsApp mayorista: https://wa.me/${cfg.mayorista.whatsapp}`;
+👉 Info y precios: ${ver(cfg.mayorista.url)}
+💬 WhatsApp mayorista: wa.me/${cfg.mayorista.whatsapp}`;
 }
 
 // =====================================================================
