@@ -170,10 +170,64 @@ const pareceDireccion = t => /\b(al|av|avenida|calle|esquina)\b.*\d{2,}|[a-z]{4,
 
 const esPrecio = t => /precio|\bcarta\b|cuanto (sale|salen|cuesta|cuestan|esta|estan)|\bvalor/.test(t);
 const esDelivery = t => /deli[bv]e?r[iy]|delivey|\benvio|\benvian|\bllevan\b|\bmandan\b|\breparten\b/.test(t);
-const esCostoEnvio = t => /gratis|cuanto|costo|sale|precio|cobran/.test(t);
 // Solo si pide mayorista de verdad (no si la palabra aparece dentro de otra pregunta)
 const esMayorista = t => (t.length <= 25 && /mayor|catering/.test(t)) ||
   /\b(al por mayor|por mayor|catering|para revender|reventa|precio mayorista|soy mayorista|venta mayorista|compra mayorista)\b/.test(t);
+
+// =====================================================================
+// ENVÍO PROPIO CON PRECIO FIJO POR BARRIO (aprobado por Antonio 19/12/2026)
+// No mandamos a Rappi ni PedidosYa: ahí los precios son más altos que en el anuncio.
+// Precio por distancia en calle desde cada local: hasta 2 km $3.000, 2 a 3 km $3.800,
+// 3 a 4,5 km $5.800; más lejos ("Otro barrio") cotiza el local.
+// Si sucursales.json trae "envios" con el mismo formato, reemplaza esta tabla.
+// "alias": palabras (sin tildes, en minúscula) para reconocer el barrio si lo escriben.
+// =====================================================================
+const ENVIOS = {
+  bonpland: [
+    { barrio: "Palermo Soho/Hollywood", envio: 3000, alias: ["soho", "hollywood", "palermo viejo", "plaza serrano"] },
+    { barrio: "Colegiales", envio: 3000, alias: ["colegiales"] },
+    { barrio: "Palermo Botánico", envio: 3800, alias: ["botanico", "plaza italia"] },
+    { barrio: "Las Cañitas", envio: 3800, alias: ["canitas"] },
+    { barrio: "Chacarita", envio: 3800, alias: ["chacarita"] },
+    { barrio: "Villa Crespo", envio: 3800, alias: ["villa crespo"] },
+    { barrio: "Belgrano", envio: 5800, alias: ["belgrano"] },
+    { barrio: "Almagro / Caballito", envio: 5800, alias: ["almagro", "caballito"] },
+    { barrio: "Palermo Chico", envio: 5800, alias: ["palermo chico", "barrio parque"] },
+  ],
+  "humberto-primo": [
+    { barrio: "Constitución", envio: 3000, alias: ["constitucion"] },
+    { barrio: "San Cristóbal", envio: 3000, alias: ["san cristobal"] },
+    { barrio: "Congreso", envio: 3000, alias: ["congreso"] },
+    { barrio: "San Telmo", envio: 3800, alias: ["san telmo"] },
+    { barrio: "Parque Patricios", envio: 3800, alias: ["patricios"] },
+    { barrio: "Once", envio: 3800, alias: ["once", "miserere"] },
+    { barrio: "Monserrat / Centro", envio: 3800, alias: ["monserrat", "montserrat", "microcentro", "plaza de mayo"] },
+    { barrio: "Barracas", envio: 5800, alias: ["barracas"] },
+    { barrio: "Boedo / Puerto Madero", envio: 5800, alias: ["boedo", "puerto madero"] },
+  ],
+};
+const enviosDe = (cfg, s) => ((cfg.envios && cfg.envios[s.id]) || ENVIOS[s.id] || []);
+const pesos = n => "$" + Number(n).toLocaleString("es-AR");
+
+// Busca el barrio escrito en la tabla de un local. Devuelve { s, i, z } o null.
+function barrioEscrito(cfg, texto, s = null) {
+  const t = ` ${normalizar(texto).replace(/[^a-z0-9ñ ]+/g, " ")} `;
+  const hits = [];
+  for (const suc of s ? [s] : cfg.sucursales) {
+    enviosDe(cfg, suc).forEach((z, i) => {
+      if ((z.alias || []).some(a => t.includes(` ${a} `))) hits.push({ s: suc, i, z });
+    });
+  }
+  return hits.length === 1 ? hits[0] : null;
+}
+
+// Promo del anuncio: nombre y precio (de "Cena Pa´2: ... a $19.900, ...")
+function promoAnuncio(cfg) {
+  const p = datosApp(cfg).promo;
+  const m = p.match(/\$\s?([\d.]+)/);
+  const precio = m ? Number(m[1].replace(/\./g, "")) : 0;
+  return { nombre: /cena pa/i.test(p) ? "Cena pa' 2" : (p.split(":")[0] || "Promo"), precio };
+}
 
 // =====================================================================
 // BOTONES (ids fijos: funcionan aunque la conversación haya vencido)
@@ -183,11 +237,14 @@ const B = {
   delivery: { id: "delivery", title: "🛵 Delivery" },
   local: { id: "local", title: "💬 Hablar con local" },
   menu: { id: "menu", title: "🔙 Volver al inicio" },
+  envio: { id: "delivery", title: "🛵 Quiero envío" },
+  retiro: { id: "app", title: "🏪 La retiro yo" },
+  pedir: { id: "pedir", title: "✅ Hacer el pedido" },
+  promos: { id: "promos", title: "🛍️ Promos en la app" },
+  cambiarBarrio: { id: "cambiar_barrio", title: "🔄 Cambiar barrio" },
 };
 const botonLocal = s => ({ id: `local_${s.id}`, title: `📍 ${s.barrio}`.slice(0, 20) });
 const botonZona = s => ({ id: `zona_${s.id}`, title: `🛵 Por ${s.barrio}`.slice(0, 20) });
-// En el saludo del anuncio el botón de la app nombra la promo
-const botonPromo = cfg => (/cena pa/i.test(datosApp(cfg).promo) ? { id: "app", title: "🛍️ Pedir Cena pa' 2" } : B.app);
 
 // =====================================================================
 // TEXTOS
@@ -211,12 +268,13 @@ Elegí una opción 👇
 function textoAnuncio(cfg, s) {
   const { promo } = datosApp(cfg);
   const donde = s
-    ? `🛍️ Pedila en la app y la retirás en *${nombreLargo(s)}* sin esperar.${lineaDobles(cfg)}\n${estado(s).texto}`
-    : `🛍️ Lo más rápido: *pedilo en la app*, retirás en el local y sumás TequePuntos.${lineaDobles(cfg)}\n\n${lineasLocales(cfg)}`;
+    ? `🛵 Te la mandamos a tu casa o la retirás en *${nombreLargo(s)}*.${lineaDobles(cfg)}\n${estado(s).texto}`
+    : `🛵 Te la mandamos a tu casa o la retirás en el local.${lineaDobles(cfg)}\n\n${lineasLocales(cfg)}`;
   return `👋 ¡Hola! Gracias por escribirnos desde el anuncio 🙌
 ${promo ? `\n🔥 ${promo}\n` : ""}
 ${donde}
 
+¿Cómo la querés? 👇
 💬 ¿Tenés otra pregunta? Escribila y te paso con el local.`;
 }
 
@@ -247,32 +305,6 @@ ${estado(s).texto}
 🗺️ Cómo llegar: ${ver(s.maps_corto || s.maps)}`;
 }
 
-// Lista de locales con su WhatsApp, para coordinar envíos a cualquier dirección
-const localesWsp = cfg => cfg.sucursales.map(s => `📍 *${nombreLargo(s)}*\n      💬 wa.me/${s.whatsapp}`).join("\n");
-
-function textoApps(s, cfg) {
-  const st = estado(s);
-  const aviso = st.abierto ? "" : `\n⚠️ ${st.texto}\n`;
-  const apps = s.apps.map(a => `🛵 *${a.nombre}*: ${ver(a.corto || a.url)}`).join("\n");
-  return `🛵 Te lo enviamos desde *${nombreLargo(s)}*:
-${aviso}
-${apps}
-
-📦 ¿Tu dirección no aparece en las apps? Escribile al local con tu dirección y te dice cuánto sale el envío: wa.me/${s.whatsapp}
-
-🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${ver(datosApp(cfg).url)}`;
-}
-
-function textoEnvioConsulta(cfg, barrio) {
-  return `🛵 ¡Te lo podemos enviar${barrio ? ` a *${barrio}*` : ""}!
-
-Escribile al local con tu dirección y te dice cuál te queda más cerca y cuánto sale el envío:
-
-${localesWsp(cfg)}
-
-🛍️ ¿Preferís retirar? Pedí en la app y sumás TequePuntos: ${ver(datosApp(cfg).url)}`;
-}
-
 function textoMayorista(cfg) {
   return `🧾 *Mayoristas y catering*
 
@@ -290,13 +322,13 @@ const VENCE_MS = 30 * 60 * 1000;
 // Guarda el paso y se acuerda del local (del anuncio, la zona o el local elegido)
 const guardar = (from, step, extra = {}) => {
   const prev = userState[from] || {};
-  userState[from] = { step, t: Date.now(), local: prev.local, ...extra };
+  userState[from] = { step, t: Date.now(), local: prev.local, promo: prev.promo, d: prev.d, ...extra };
 };
 
 async function bienvenida(from, cfg, deAnuncio = false, s = null) {
-  guardar(from, "inicio", s ? { local: s.id } : {});
+  guardar(from, "inicio", { ...(s ? { local: s.id } : {}), promo: deAnuncio || undefined, d: undefined });
   return deAnuncio
-    ? sendButtons(from, textoAnuncio(cfg, s), [botonPromo(cfg), B.delivery, B.local])
+    ? sendButtons(from, textoAnuncio(cfg, s), [B.envio, B.retiro, B.local])
     : sendButtons(from, textoBienvenida(cfg), [B.app, B.delivery, B.local]);
 }
 
@@ -348,11 +380,85 @@ async function mandarApp(from, cfg) {
   return sendLink(from, textoApp(cfg), "Abrir la app", datosApp(cfg).url);
 }
 
-async function preguntarBarrio(from, cfg) {
-  guardar(from, "barrio");
+// Delivery: si sabemos el local, la lista de barrios; si no, primero el local
+async function preguntarBarrio(from, cfg, st) {
+  const s = st && st.local && cfg.sucursales.find(x => x.id === st.local);
+  if (s) return listaBarrios(from, cfg, s);
+  guardar(from, "zona");
   return sendButtons(from,
-    `🛵 *Delivery*\nTe lo enviamos por Rappi, PedidosYa o Mercado Delivery, o el local coordina el envío.\n\n¿A qué dirección o barrio? Escribila o tocá la zona más cercana 👇`,
+    `🛵 ¡Sí, hacemos envío!\n\n¿Qué local te queda más cerca? 👇\n\n${cfg.sucursales.map(x => `📍 *${nombreLargo(x)}*\n      ${x.direccion}`).join("\n")}`,
     cfg.sucursales.slice(0, 3).map(botonZona));
+}
+
+async function listaBarrios(from, cfg, s, intro = "") {
+  guardar(from, "barrio", { local: s.id });
+  const filas = enviosDe(cfg, s).slice(0, 9).map((z, i) => ({ id: `barrio_${s.id}_${i}`, title: z.barrio, description: `Envío ${pesos(z.envio)}` }));
+  filas.push({ id: `barrio_${s.id}_otro`, title: "Otro barrio", description: "Te cotiza el local" });
+  return sendList(from,
+    `${intro || `🛵 ¡Sí, hacemos envío! Salimos de *${nombreLargo(s)}*.`}\n\nElegí tu barrio y te digo cuánto sale 👇\nO escribí tu barrio.`,
+    "Elegir barrio", filas);
+}
+
+// Precio del envío al barrio elegido (y total con la promo si viene del anuncio)
+async function mostrarEnvio(from, cfg, st, s, z) {
+  guardar(from, "envio", { local: s.id, d: { barrio: z.barrio, envio: z.envio } });
+  const p = promoAnuncio(cfg);
+  const conPromo = st && st.promo && p.precio;
+  const texto = conPromo
+    ? `📍 *${z.barrio}*\n\n🍽️ ${p.nombre}: ${pesos(p.precio)}\n🛵 Envío: ${pesos(z.envio)}\n💰 *Total: ${pesos(p.precio + z.envio)}*\n\nVienen 2 salsas. ¿La pedimos?`
+    : `📍 *${z.barrio}*\n🛵 Envío: *${pesos(z.envio)}*, se suma a tu pedido.\n\n¿Lo pedimos?`;
+  return sendButtons(from, texto, [B.pedir, B.promos, B.cambiarBarrio]);
+}
+
+// Barrio lejano o que no está en la lista: el local cotiza
+async function otroBarrio(from, cfg, s) {
+  return pasarAlLocal(from, cfg, s, "Quiero un envío. ¿Cuánto sale a mi dirección? Es: ",
+    `🛵 ¡Te lo podemos mandar igual! Te paso con el local de *${nombreLargo(s)}* para que te diga cuánto sale el envío a tu dirección. Tocá el botón: el mensaje ya va escrito.`);
+}
+
+async function preguntarPedido(from) {
+  guardar(from, "pedido");
+  return sendMessage(from, "🍽️ ¿Qué te gustaría pedir? Escribilo (por ejemplo: Mix 12 Power).");
+}
+
+async function preguntarDir(from) {
+  guardar(from, "dir");
+  return sendMessage(from, "📍 ¿A qué dirección te lo mandamos?\nEscribí calle, número, piso y depto.\nEjemplo: Gorriti 5200, piso 3, depto B");
+}
+
+async function preguntarNombre(from) {
+  guardar(from, "nombre");
+  return sendMessage(from, "👤 ¿A nombre de quién?");
+}
+
+// Resumen y botón que abre el WhatsApp del local con el pedido completo ya escrito.
+// El teléfono no lo pedimos: el local lo ve porque el cliente escribe desde su número.
+async function resumenPedido(from, cfg, st) {
+  const s = cfg.sucursales.find(x => x.id === st.local);
+  const d = st.d || {};
+  if (!s || !d.barrio) return bienvenida(from, cfg);
+  guardar(from, "resumen");
+  const p = promoAnuncio(cfg);
+  const conPromo = st.promo && p.precio && !d.pedido;
+  const lineas = conPromo
+    ? `🍽️ ${p.nombre}: ${pesos(p.precio)}\n🛵 Envío a ${d.barrio}: ${pesos(d.envio)}\n💰 Total: ${pesos(p.precio + d.envio)}`
+    : `🍽️ ${d.pedido}\n🛵 Envío a ${d.barrio}: ${pesos(d.envio)}`;
+  const datos = `👤 Nombre: ${d.nombre}\n📍 Dirección: ${d.dir}`;
+  const alLocal = `Hola, vengo ${st.promo ? "del anuncio" : "del bot de WhatsApp"} 🙌 Quiero hacer este pedido:\n\n${lineas}\n\n${datos}\n\n¿Me confirman? Gracias.`;
+  const est = estado(s);
+  const aviso = est.abierto ? "" : `\n\n${est.texto}: te confirman apenas abran.`;
+  console.log(`🛵 Pedido con envío listo → ${from} (${s.id}, ${d.barrio})`);
+  return sendLink(from,
+    `¡Listo, ${d.nombre}! Revisá tu pedido 👇\n\n${lineas}\n${datos}\n\nTocá el botón y mandale el pedido al local: ya va escrito. El local te confirma y coordina la moto.${aviso}\n\n¿Algo está mal? Escribí *corregir*.`,
+    "Enviar pedido", waLocal(s, alLocal));
+}
+
+async function mandarPromos(from, cfg, st) {
+  const s = st && st.local && cfg.sucursales.find(x => x.id === st.local);
+  guardar(from, st ? st.step : "fin");
+  return sendLink(from,
+    `🛍️ En la app tenés todos los combos y promos, y sumás TequePuntos.\n\nOjo: desde la app hoy se pide para retirar${s ? ` en ${s.nombre}` : " en el local"}. Si lo querés con envío, volvé acá y tocá *Hacer el pedido*.`,
+    "Ver la app", datosApp(cfg).url);
 }
 
 async function elegirLocal(from, cfg) {
@@ -363,12 +469,6 @@ async function elegirLocal(from, cfg) {
 async function mostrarLocal(from, cfg, s) {
   guardar(from, "fin", { local: s.id });
   return sendButtons(from, textoLocal(s), [B.app, B.menu]);
-}
-
-async function mostrarApps(from, cfg, s, aviso = "") {
-  // Paso "apps": si después escribe una dirección, se la pasamos a este local
-  guardar(from, "apps", { local: s.id });
-  return sendButtons(from, aviso + textoApps(s, cfg), [B.app, B.menu]);
 }
 
 // =====================================================================
@@ -388,7 +488,20 @@ async function procesar(from, textoOriginal, botonId = null, msg = null) {
   // 1) Botones: funcionan siempre, aunque la conversación haya vencido
   if (botonId) {
     if (botonId === "app") return mandarApp(from, cfg);
-    if (botonId === "delivery") return preguntarBarrio(from, cfg);
+    if (botonId === "delivery") return preguntarBarrio(from, cfg, st);
+    if (botonId === "cambiar_barrio") return preguntarBarrio(from, cfg, st);
+    if (botonId === "promos") return mandarPromos(from, cfg, st);
+    if (botonId === "pedir") {
+      if (!st || !st.d || !st.d.barrio) return preguntarBarrio(from, cfg, st);
+      return st.promo ? preguntarDir(from) : preguntarPedido(from);
+    }
+    const mb = botonId.match(/^barrio_(.+)_(\d+|otro)$/);
+    if (mb && sucPorId(mb[1])) {
+      const s = sucPorId(mb[1]);
+      if (mb[2] === "otro") return otroBarrio(from, cfg, s);
+      const z = enviosDe(cfg, s)[Number(mb[2])];
+      if (z) return mostrarEnvio(from, cfg, st, s, z);
+    }
     if (botonId === "local") return hablarConLocal(from, cfg, st);
     if (botonId === "menu") return bienvenida(from, cfg);
     if (botonId.startsWith("local_") && sucPorId(botonId.slice(6))) {
@@ -399,7 +512,7 @@ async function procesar(from, textoOriginal, botonId = null, msg = null) {
       }
       return mostrarLocal(from, cfg, s);
     }
-    if (botonId.startsWith("zona_") && sucPorId(botonId.slice(5))) return mostrarApps(from, cfg, sucPorId(botonId.slice(5)));
+    if (botonId.startsWith("zona_") && sucPorId(botonId.slice(5))) return listaBarrios(from, cfg, sucPorId(botonId.slice(5)));
   }
 
   // 2) Viene de un anuncio: saludo con la promo, el local del anuncio y los tres botones
@@ -414,28 +527,45 @@ async function procesar(from, textoOriginal, botonId = null, msg = null) {
     if (sAnuncio) { guardar(from, "inicio", { local: sAnuncio.id }); st = userState[from]; vencida = false; }
   }
 
+  // 3a) Está dando los datos del pedido con envío (pedido, dirección, nombre)
+  if (!vencida && st && st.d && ["pedido", "dir", "nombre", "resumen"].includes(st.step)) {
+    const v = textoOriginal.trim().replace(/\s+/g, " ");
+    if (/^corregir\b/.test(texto)) { st.d = { barrio: st.d.barrio, envio: st.d.envio, pedido: st.d.pedido }; return preguntarDir(from); }
+    if (st.step === "pedido" && v) { st.d.pedido = v.slice(0, 200); return preguntarDir(from); }
+    if (st.step === "dir" && v) {
+      if (!/\d/.test(v)) return sendMessage(from, "📍 Me falta la altura de la calle 🙏 Escribí calle y número, y piso y depto si tiene.");
+      st.d.dir = v.slice(0, 150);
+      return preguntarNombre(from);
+    }
+    if (st.step === "nombre" && v) { st.d.nombre = v.slice(0, 40); return resumenPedido(from, cfg, st); }
+  }
+
   // 3) Palabras clave, en cualquier momento
   if (esSaludo(textoOriginal) || op === "0") return bienvenida(from, cfg);
   if (esGracias(textoOriginal)) { guardar(from, "fin"); return sendMessage(from, "¡De nada! 🙌 Si necesitás algo más, escribime."); }
   if (esMayorista(texto)) { guardar(from, "fin"); return sendMessage(from, textoMayorista(cfg)); }
   if (esDelivery(texto)) {
-    // "¿Delibery gratis?", "¿cuánto sale el envío?": lo responde el local
-    if (esCostoEnvio(texto)) return consultaAlLocal(from, cfg, st, textoOriginal);
-    return preguntarBarrio(from, cfg);
+    // "¿Hacen delivery?", "¿cuánto sale el envío?": precio fijo por barrio
+    const bz = barrioEscrito(cfg, textoOriginal, st && st.local && sucPorId(st.local));
+    if (bz) return mostrarEnvio(from, cfg, st, bz.s, bz.z);
+    return preguntarBarrio(from, cfg, st);
   }
   if (esPrecio(texto)) return mandarPrecios(from, cfg);
   if (/\bapp\b|aplicacion|puntos/.test(texto)) return mandarApp(from, cfg);
 
   // 4) Según el paso en que está
   if (!vencida && st.step === "barrio") {
-    const cubre = sucursalPorBarrio(cfg, textoOriginal);
-    if (cubre) return mostrarApps(from, cfg, cubre);
+    const s = sucPorId(st.local);
+    const bz = barrioEscrito(cfg, textoOriginal, s);
+    if (bz) return mostrarEnvio(from, cfg, st, bz.s, bz.z);
+    // "Palermo" a secas: hay varias zonas con distinto precio
+    if (s && /\bpalermo\b/.test(texto) && texto.length < 30) return listaBarrios(from, cfg, s, "📍 Palermo es grande: elegí tu zona en la lista.");
     // Una dirección o un barrio que no está en la lista: el local coordina el envío
     return consultaAlLocal(from, cfg, st, textoOriginal, "envio");
   }
-  if (!vencida && st.step === "apps") {
-    // Ya vio las apps de un local y escribe su dirección
-    if (pareceDireccion(textoOriginal)) return consultaAlLocal(from, cfg, st, textoOriginal, "envio");
+  if (!vencida && st.step === "envio") {
+    // Ya vio el precio y escribe su dirección: arrancamos el pedido con esa dirección
+    if (pareceDireccion(textoOriginal) && st.promo) { st.d.dir = textoOriginal.trim().slice(0, 150); return preguntarNombre(from); }
   }
   if (!vencida && st.step === "elegir_para_consulta") {
     const s = op ? cfg.sucursales[Number(op) - 1]
@@ -450,14 +580,16 @@ async function procesar(from, textoOriginal, botonId = null, msg = null) {
   if (!vencida && st.step === "inicio") {
     // Por si alguien responde con número, como en el bot anterior
     if (op === "1") return mandarApp(from, cfg);
-    if (op === "2") return preguntarBarrio(from, cfg);
+    if (op === "2") return preguntarBarrio(from, cfg, st);
     if (op === "3") return elegirLocal(from, cfg);
   }
   // Nombre de un local o de un barrio que atendemos
   const porNombre = cfg.sucursales.find(x => texto.includes(normalizar(x.nombre).split(" ")[0]));
   if (porNombre) return mostrarLocal(from, cfg, porNombre);
+  const bzLibre = texto.length < 40 && barrioEscrito(cfg, textoOriginal, st && st.local && !vencida ? sucPorId(st.local) : null);
+  if (bzLibre) return mostrarEnvio(from, cfg, st, bzLibre.s, bzLibre.z);
   const porBarrio = sucursalPorBarrio(cfg, textoOriginal);
-  if (porBarrio && texto.length < 40) return mostrarApps(from, cfg, porBarrio);
+  if (porBarrio && texto.length < 40) return listaBarrios(from, cfg, porBarrio);
 
   // 5) Cualquier otra cosa: si es una conversación nueva y no pregunta nada, el saludo.
   //    Si ya venía hablando o hizo una pregunta, se la pasamos al local (antes repetía el menú).
@@ -536,6 +668,27 @@ async function sendButtons(to, text, botones) {
   }
 }
 
+// Lista desplegable (hasta 10 filas). Si WhatsApp la rechaza, manda las opciones en el texto.
+async function sendList(to, text, boton, filas) {
+  try {
+    return await enviar(to, {
+      type: "interactive",
+      interactive: {
+        type: "list",
+        body: { text: text.slice(0, 1024) },
+        action: {
+          button: boton.slice(0, 20),
+          sections: [{ title: "Barrios", rows: filas.slice(0, 10).map(f => ({ id: f.id, title: f.title.slice(0, 24), description: (f.description || "").slice(0, 72) })) }],
+        },
+      },
+    });
+  } catch (error) {
+    console.error(`⚠️ Lista rechazada para ${to}, mando texto:`, error.response?.data || error.message);
+    const opciones = filas.map(f => `• ${f.title}: ${f.description}`).join("\n");
+    return sendMessage(to, `${text}\n\n${opciones}\n\nEscribí el nombre de tu barrio 👇`);
+  }
+}
+
 // Mensaje con un botón que abre un link. Si WhatsApp lo rechaza, manda el link en el texto.
 async function sendLink(to, text, boton, url) {
   try {
@@ -555,7 +708,7 @@ async function sendLink(to, text, boton, url) {
 
 // Para pruebas locales
 module.exports = {
-  procesar, estado, opcion, sucursalPorBarrio, vieneDeAnuncio,
+  procesar, estado, opcion, sucursalPorBarrio, vieneDeAnuncio, barrioEscrito, ENVIOS,
   _setEnviar: fn => { enviar = fn; }, _state: userState,
 };
 
