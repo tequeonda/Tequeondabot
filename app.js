@@ -43,8 +43,30 @@ const DIAS = ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "
 
 function ahoraBA() {
   const f = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Argentina/Buenos_Aires" }));
-  return { dia: f.getDay(), min: f.getHours() * 60 + f.getMinutes() };
+  const dd = n => String(n).padStart(2, "0");
+  return { dia: f.getDay(), min: f.getHours() * 60 + f.getMinutes(),
+    fecha: `${f.getFullYear()}-${dd(f.getMonth() + 1)}-${dd(f.getDate())}` };
 }
+
+// =====================================================================
+// HORARIOS ESPECIALES DE FIESTAS (Antonio, 24/12/2026)
+// Esos días el horario de cada local se reemplaza por este. Pasado el cierre,
+// el bot avisa que ese día se atendió hasta esa hora y ofrece el otro local
+// si sigue abierto. Las fechas ya pasadas no hacen nada: se apaga solo.
+// =====================================================================
+const ESPECIALES = {
+  "2026-12-24": { nombre: "Nochebuena", bonpland: ["11:00", "15:00"], "humberto-primo": ["18:00", "21:50"] },
+  "2026-12-31": { nombre: "Fin de Año", bonpland: ["11:00", "15:00"], "humberto-primo": ["18:00", "21:50"] },
+};
+const especialHoy = (suc, ahora = ahoraBA()) => {
+  const e = ESPECIALES[ahora.fecha];
+  return e && e[suc.id] ? { nombre: e.nombre, h: e[suc.id] } : null;
+};
+// Ya cerró por el horario especial de hoy
+const cerroEspecial = (suc, ahora = ahoraBA()) => {
+  const e = especialHoy(suc, ahora);
+  return !!e && ahora.min >= aMin(e.h[1]);
+};
 const aMin = hhmm => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
 const horaTxt = hhmm => {
   if (hhmm === "24:00" || hhmm === "00:00") return "00";
@@ -54,6 +76,13 @@ const horaTxt = hhmm => {
 
 // Devuelve { abierto, texto } para mostrar al cliente
 function estado(suc, ahora = ahoraBA()) {
+  const esp = especialHoy(suc, ahora);
+  if (esp) {
+    const [a, c] = esp.h;
+    if (ahora.min >= aMin(c)) return { abierto: false, texto: `🔴 Hoy (${esp.nombre}) atendimos hasta las ${horaTxt(c)} hs` };
+    if (ahora.min >= aMin(a)) return { abierto: true, texto: `🟢 Abierto ahora · hoy (${esp.nombre}) hasta las ${horaTxt(c)} hs` };
+    return { abierto: false, texto: `🔴 Cerrado ahora · hoy (${esp.nombre}) abre de ${horaTxt(a)} a ${horaTxt(c)} hs` };
+  }
   const hoy = suc.horarios[String(ahora.dia)];
   if (hoy && ahora.min >= aMin(hoy[0]) && ahora.min < aMin(hoy[1])) {
     return { abierto: true, texto: `🟢 Abierto ahora (hasta las ${horaTxt(hoy[1])} hs)` };
@@ -326,6 +355,39 @@ const guardar = (from, step, extra = {}) => {
   userState[from] = { step, t: Date.now(), local: prev.local, promo: prev.promo, d: prev.d, ...extra };
 };
 
+// Eligió un local que hoy ya cerró por el horario especial: se lo decimos claro
+// y, si el otro local sigue abierto, se lo ofrecemos (con su consulta, si tenía).
+async function avisoEspecial(from, cfg, s, consulta = null) {
+  const ahora = ahoraBA();
+  const esp = especialHoy(s, ahora);
+  // El otro local sirve si está abierto ahora o si abre más tarde hoy
+  const sirve = x => {
+    const ex = especialHoy(x, ahora);
+    return ex ? ahora.min < aMin(ex.h[1]) : estado(x, ahora).abierto;
+  };
+  const otro = cfg.sucursales.find(x => x.id !== s.id && sirve(x));
+  console.log(`🎄 Aviso ${esp.nombre} ${s.id} → ${from}`);
+  const arriba = `🎄 ¡Gracias por escribirnos! Hoy, por ${esp.nombre}, *${s.nombre}* atendió hasta las ${horaTxt(esp.h[1])} hs, así que ya no estamos tomando pedidos ahí.`;
+  if (!otro) {
+    guardar(from, "fin");
+    return sendMessage(from, `${arriba}
+
+Hoy ya cerramos los dos locales. ¡Felices fiestas! 🙌`);
+  }
+  const eo = especialHoy(otro, ahora);
+  const cuando = !eo ? "está abierto"
+    : estado(otro, ahora).abierto ? `está abierto hasta las ${horaTxt(eo.h[1])} hs`
+    : `abre hoy de ${horaTxt(eo.h[0])} a ${horaTxt(eo.h[1])} hs`;
+  guardar(from, consulta ? "elegir_para_consulta" : "fin", consulta ? { consulta } : {});
+  return sendButtons(from,
+    `${arriba}
+
+📍 *${nombreLargo(otro)}* ${cuando}: podés retirar ahí o pedir envío.${consulta ? " Si tocás el botón del local, tu mensaje ya va escrito." : ""}
+
+¡Felices fiestas! 🙌`,
+    [botonZona(otro), botonLocal(otro), B.menu]);
+}
+
 async function bienvenida(from, cfg, deAnuncio = false, s = null) {
   guardar(from, "inicio", { ...(s ? { local: s.id } : {}), promo: deAnuncio || undefined, d: undefined });
   return deAnuncio
@@ -341,6 +403,7 @@ async function mandarPrecios(from, cfg) {
 
 // Le pasa al cliente un botón que abre el WhatsApp del local con su mensaje ya escrito
 async function pasarAlLocal(from, cfg, s, mensaje, intro) {
+  if (cerroEspecial(s)) return avisoEspecial(from, cfg, s, mensaje);
   guardar(from, "fin", { local: s.id });
   console.log(`💬 Al local ${s.id} → ${from}`);
   const st = estado(s);
@@ -393,6 +456,7 @@ async function preguntarBarrio(from, cfg, st) {
 
 // Pide la dirección exacta. No decimos precio: el local lo cotiza en el momento.
 async function preguntarDir(from, cfg, s, intro = "") {
+  if (cerroEspecial(s)) return avisoEspecial(from, cfg, s);
   guardar(from, "dir", { local: s.id, d: {} });
   const st = userState[from];
   const p = promoAnuncio(cfg);
@@ -423,6 +487,7 @@ async function resumenPedido(from, cfg, st) {
   const s = cfg.sucursales.find(x => x.id === st.local);
   const d = st.d || {};
   if (!s || !d.dir) return bienvenida(from, cfg);
+  if (cerroEspecial(s)) return avisoEspecial(from, cfg, s);
   guardar(from, "resumen");
   const p = promoAnuncio(cfg);
   const conPromo = st.promo && p.precio && !d.pedido;
@@ -453,6 +518,7 @@ async function elegirLocal(from, cfg) {
 }
 
 async function mostrarLocal(from, cfg, s) {
+  if (cerroEspecial(s)) return avisoEspecial(from, cfg, s);
   guardar(from, "fin", { local: s.id });
   return sendButtons(from, textoLocal(s), [B.app, B.menu]);
 }
